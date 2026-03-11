@@ -1,0 +1,25 @@
+# Poker Vision Engine - Core Dependencies
+# Python 3.10+ recommended
+
+# Screen Capture
+mss>=9.0.1
+Pillow>=10.0.0
+
+# Computer Vision & Image Processing
+opencv-python>=4.8.0
+numpy>=1.24.0
+
+# OCR (optional - engine runs without it, OCR returns empty)
+easyocr>=1.7.0
+
+# Window/Region Detection (Windows)
+pywin32>=306; sys_platform == 'win32'
+
+# Performance & Concurrency
+# (stdlib: threading, concurrent.futures)
+
+# Configuration
+pyyaml>=6.0
+
+# Logging & Debugging
+colorlog>=6.8.0

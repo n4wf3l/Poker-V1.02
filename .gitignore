@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+*.egg-info/
+.eggs/
+
+# Debug/output (regenerated)
+debug/
+debug_tables/
+
+# Training data (large - do not push)
+training_frames/
+video_input/
+
+# Video files (large)
+*.mkv
+*.mp4
+*.avi
+*.mov
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

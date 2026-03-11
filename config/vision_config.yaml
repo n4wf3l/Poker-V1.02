@@ -1,0 +1,91 @@
+# Poker Vision Engine Configuration
+
+vision:
+  # Maximum concurrent tables (1-9)
+  max_tables: 9
+  
+  # Target processing FPS per table
+  target_fps: 10
+  
+  # Frame skip for performance (process every N frames)
+  frame_skip: 0
+
+screen_capture:
+  # Monitor index (0 = all monitors combined)
+  monitor_index: 0
+  
+  # DPI awareness (Windows)
+  dpi_aware: true
+  
+  # Capture region override (null = auto-detect or full screen)
+  # Format: {x, y, width, height}
+  region_override: null
+
+table_detection:
+  # Minimum table area (pixels²) to filter noise
+  min_table_area: 50000
+  
+  # Table aspect ratio range (width/height)
+  aspect_ratio_min: 1.2
+  aspect_ratio_max: 2.0
+  
+  # Green felt color range (HSV) for table detection
+  felt_hue_min: 35
+  felt_hue_max: 85
+  felt_sat_min: 30
+  felt_sat_max: 255
+  felt_val_min: 40
+  felt_val_max: 255
+
+card_recognition:
+  # Template matching method: TM_CCOEFF_NORMED, TM_SQDIFF_NORMED, TM_CCORR_NORMED
+  match_method: TM_CCOEFF_NORMED
+  
+  # Minimum confidence threshold (0-1)
+  confidence_threshold: 0.75
+  
+  # Non-maximum suppression distance (pixels)
+  nms_distance: 30
+  
+  # Multi-scale matching (handles different resolutions)
+  scale_factors: [0.8, 0.9, 1.0, 1.1, 1.2]
+  
+  # Card dimensions for normalization (pixels)
+  card_width: 80
+  card_height: 112
+
+ocr:
+  # OCR engine: easyocr, tesseract
+  engine: easyocr
+  
+  # Languages
+  languages: ['en']
+  
+  # GPU acceleration (if available)
+  gpu: true
+  
+  # Confidence threshold for OCR results
+  confidence_threshold: 0.6
+  
+  # Preprocessing: grayscale, binary, adaptive
+  preprocess: adaptive
+
+false_positive_filter:
+  # Minimum consecutive frames for stable detection
+  stability_frames: 2
+  
+  # Temporal smoothing window
+  smoothing_window: 3
+  
+  # Reject detections that change too rapidly
+  max_change_rate: 0.5
+
+performance:
+  # Thread pool size for table processing
+  worker_threads: 9
+  
+  # Queue size for frame buffers
+  frame_queue_size: 2
+  
+  # Enable profiling
+  profile: false
