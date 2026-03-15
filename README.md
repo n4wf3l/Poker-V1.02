@@ -50,11 +50,21 @@ Edit `config/vision_config.yaml` to adjust:
 
 ## Card Templates
 
-**Included**: Full 52-card deck in `assets/cards/` and `assets/card_templates/` (from [ntkhang03/poker-cards](https://github.com/ntkhang03/poker-cards), resized to 40×40 for template matching).
+**Included**: Generic 52-card deck in `assets/cards/` (works for testing, but **not for real poker clients**).
+
+**For Betclic or your poker client**: Templates must match your game's card style. Use:
+
+```bash
+# 1. Record 2–5 min of gameplay, save to video_input/
+# 2. Run setup:
+python setup_betclic.py video_input/your_recording.mp4
+# 3. Label cards interactively (AS, KH, 7D, TC, etc.)
+```
+
+See **[docs/BETCLIC_SETUP.md](docs/BETCLIC_SETUP.md)** for full instructions.
 
 - **Naming**: `AH.png`, `2D.png`, `TC.png` (rank + suit: H=hearts, D=diamonds, C=clubs, S=spades; T=10)
 - **Vision engine** uses `assets/cards/`; **CardRecognizer** uses `assets/card_templates/`
-- For best accuracy on a specific poker client, replace with screenshots from that client (see `scripts/extract_cards.py`)
 
 ## Project Structure
 

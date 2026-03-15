@@ -15,7 +15,8 @@ debug_tables/
 
 # Training data (large - do not push)
 training_frames/
-video_input/
+video_input/*
+!video_input/README.md
 
 # Video files (large)
 *.mkv

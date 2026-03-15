@@ -148,22 +148,28 @@ def main() -> None:
     # Resolve video path
     if args.video:
         video_path = Path(args.video)
+        if not video_path.exists():
+            video_path = VIDEO_INPUT_DIR / video_path.name
     else:
-        video_path = PROJECT_ROOT / "assets" / "2026-03-04 06-13-56.mkv"
+        # Default: first video in video_input/
+        video_path = None
+        for ext in ("*.mp4", "*.mkv", "*.avi", "*.mov"):
+            for p in VIDEO_INPUT_DIR.glob(ext):
+                video_path = p
+                break
+            if video_path:
+                break
+        if not video_path or not video_path.exists():
+            video_path = PROJECT_ROOT / "assets" / "2026-03-04 06-13-56.mkv"
+        if not video_path.exists():
+            video_path = VIDEO_INPUT_DIR / "poker_video.mp4"
 
     if not video_path.exists():
-        # Fallback: check video_input/
-        alt = VIDEO_INPUT_DIR / video_path.name
-        if alt.exists():
-            video_path = alt
-        else:
-            alt = VIDEO_INPUT_DIR / "poker_video.mp4"
-            if alt.exists():
-                video_path = alt
-            else:
-                print(f"Error: Video not found: {video_path}", file=sys.stderr)
-                print("  Place video in video_input/ or pass path as argument.", file=sys.stderr)
-                sys.exit(1)
+        print(f"Error: Video not found.", file=sys.stderr)
+        print(f"  Place your Betclic recording in {VIDEO_INPUT_DIR}/", file=sys.stderr)
+        print("  e.g. video_input/betclic_gameplay.mp4", file=sys.stderr)
+        print("  Or pass path: python extract_frames.py path/to/video.mp4", file=sys.stderr)
+        sys.exit(1)
 
     try:
         count = extract_frames(
