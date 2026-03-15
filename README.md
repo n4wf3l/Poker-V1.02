@@ -50,13 +50,11 @@ Edit `config/vision_config.yaml` to adjust:
 
 ## Card Templates
 
-Card recognition requires template images. Add them to `assets/card_templates/`:
+**Included**: Full 52-card deck in `assets/cards/` and `assets/card_templates/` (from [ntkhang03/poker-cards](https://github.com/ntkhang03/poker-cards), resized to 40×40 for template matching).
 
-- **Naming**: `Ah.png`, `2d.png`, `Kc.png`, `10s.png` (rank + suit letter)
-- **Suits**: h=hearts, d=diamonds, c=clubs, s=spades
-- **Source**: Screenshot cards from your poker client at native resolution
-
-Use `scripts/extract_cards.py` to help extract cards from a table screenshot.
+- **Naming**: `AH.png`, `2D.png`, `TC.png` (rank + suit: H=hearts, D=diamonds, C=clubs, S=spades; T=10)
+- **Vision engine** uses `assets/cards/`; **CardRecognizer** uses `assets/card_templates/`
+- For best accuracy on a specific poker client, replace with screenshots from that client (see `scripts/extract_cards.py`)
 
 ## Project Structure
 
@@ -72,7 +70,8 @@ poker-app-client/
 │   ├── false_positive_filter.py
 │   ├── table_processor.py   # Single-table processing
 │   └── multi_table_engine.py # Main engine
-├── assets/card_templates/   # Card images
+├── assets/cards/            # 52 card templates (vision engine)
+├── assets/card_templates/   # 52 card templates (CardRecognizer)
 ├── scripts/
 │   └── extract_cards.py
 ├── main.py

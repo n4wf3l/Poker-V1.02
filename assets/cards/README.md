@@ -1,23 +1,22 @@
-# Card Templates
+# Card Templates (Vision Engine)
 
-Place card template images here for the card detector.
+**52 templates included.** Used by `src/vision/card_detector.py` for template matching.
 
 ## Naming Format
 
-- **AS.png** - Ace of Spades
-- **KH.png** - King of Hearts
-- **7D.png** - 7 of Diamonds
+- **AH.png** - Ace of Hearts
+- **2D.png** - 2 of Diamonds
 - **TC.png** - 10 of Clubs (T = Ten)
-
-## Full Set
+- **KS.png** - King of Spades
 
 Ranks: A, 2, 3, 4, 5, 6, 7, 8, 9, T, J, Q, K  
-Suits: S (spades), H (hearts), D (diamonds), C (clubs)
+Suits: H (hearts), D (diamonds), C (clubs), S (spades)
 
-Examples: AS, 2H, 3D, 4C, 5S, 6H, 7D, 8C, 9S, TH, JD, QC, KS
+## Source
 
-## Guidelines
+Default deck from [ntkhang03/poker-cards](https://github.com/ntkhang03/poker-cards), resized to 40×40.  
+To fetch/refresh: `python scripts/fetch_full_deck.py`
 
-- Screenshot cards from your poker client at native resolution
-- Use consistent size and style for all cards
-- Transparent or white background works best
+## Custom Templates
+
+For best accuracy on a specific poker client, replace with screenshots from that client at native resolution.
