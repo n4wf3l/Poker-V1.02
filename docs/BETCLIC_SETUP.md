@@ -2,7 +2,13 @@
 
 **Why this matters:** The generic white card templates will **not** detect Betclic cards. Template matching only works when templates match your game’s card style. You need templates extracted from Betclic.
 
-## Quick Start (3 steps)
+## If You Already Sent a Video
+
+The video at `assets/2026-03-04 06-13-56.mkv` has been processed. **373 unique Betclic card templates** were extracted to `debug/betclic_candidates/`.
+
+To label them: `python scripts/extract_betclic_from_video.py --from-candidates`
+
+## Quick Start (3 steps) – New Video
 
 ### 1. Record a Betclic gameplay video
 
