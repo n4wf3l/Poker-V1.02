@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls -lh assets/cards/*.png assets/card_templates/*.png)",
+      "Read(//c/Users/ajari/Documents/GitHub/Poker-V1.02/**)",
+      "Bash(file /c/Users/ajari/Documents/GitHub/Poker-V1.02/assets/cards/*.png)",
+      "Bash(git log:*)",
+      "Bash(wc -l /c/Users/ajari/Documents/GitHub/Poker-V1.02/src/vision/*.py)",
+      "Bash(find /c/Users/ajari/Documents/GitHub/Poker-V1.02 -name *.log -o -name *output* -o -name *result*)",
+      "Bash(wc -l /c/Users/ajari/Documents/GitHub/Poker-V1.02/src/*.py)"
+    ]
+  }
+}

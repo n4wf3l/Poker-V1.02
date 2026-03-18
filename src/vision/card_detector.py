@@ -1,37 +1,45 @@
 """
 Card detector using OpenCV template matching.
-Templates loaded ONLY from assets/cards/.
-Valid format: Rank + Suit (e.g. AH.png, 5H.png, 2D.png, TD.png)
-Ranks: A K Q J T 9 8 7 6 5 4 3 2
-Suits: H D C S
+Templates loaded from assets/cards/ in COLOR (BGR).
+
+Template naming convention (Unibet Spin & Rush):
+  R  = Red    (Hearts ♥)
+  B  = Black  (Spades ♠)
+  BL = Blue   (Diamonds ♦)
+  G  = Green  (Clubs ♣)
+  Files: AR.png, 2G.png, 10BL.png, KB.png, etc.
+
+Ranks: A K Q J 10 9 8 7 6 5 4 3 2
 """
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Optional
 
 import cv2
 import numpy as np
 
+logger = logging.getLogger(__name__)
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 CARDS_DIR = PROJECT_ROOT / "assets" / "cards"
 
-# Valid poker card names
-RANKS = ["A", "K", "Q", "J", "T", "9", "8", "7", "6", "5", "4", "3", "2"]
-SUITS = ["H", "D", "C", "S"]
-VALID_CARDS = {f"{r}{s}" for r in RANKS for s in SUITS}
+# Ranks and color-based suits
+RANKS = ["A", "K", "Q", "J", "10", "9", "8", "7", "6", "5", "4", "3", "2"]
+COLORS = ["R", "B", "BL", "G"]
+VALID_CARDS = {f"{r}{c}" for r in RANKS for c in COLORS}
 
-SUIT_MAP = {"S": "s", "H": "h", "D": "d", "C": "c"}
+# Color code → suit symbol for output
+COLOR_TO_SUIT = {"R": "h", "B": "s", "BL": "d", "G": "c"}
 
-# Cached templates
+# Cached templates (BGR color)
 _templates: Optional[dict[str, np.ndarray]] = None
-
-MATCH_TEMPLATE_SIZE = 40
 
 
 def _load_templates(threshold: float = 0.0) -> dict[str, np.ndarray]:
-    """Load card templates from assets/cards/ only. Valid format: AH.png, 5H.png, etc."""
+    """Load card templates from assets/cards/ in COLOR (BGR)."""
     global _templates
     if _templates is not None:
         return _templates
@@ -44,17 +52,13 @@ def _load_templates(threshold: float = 0.0) -> dict[str, np.ndarray]:
             if path.exists():
                 img = cv2.imread(str(path))
                 if img is not None:
-                    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-                    if gray.shape[0] != MATCH_TEMPLATE_SIZE or gray.shape[1] != MATCH_TEMPLATE_SIZE:
-                        gray = cv2.resize(gray, (MATCH_TEMPLATE_SIZE, MATCH_TEMPLATE_SIZE), interpolation=cv2.INTER_AREA)
-                    _templates[name] = gray
+                    # Keep BGR color — suit background colors are the key discriminator
+                    _templates[name] = img
                 break
     if _templates:
-        print("Loaded card templates:")
-        for name in sorted(_templates.keys()):
-            print(f"  {name}.png")
+        logger.info("Loaded %d card templates (color)", len(_templates))
     else:
-        print("No valid card templates found in assets/cards/")
+        logger.warning("No valid card templates found in %s", CARDS_DIR)
     return _templates
 
 
@@ -90,12 +94,13 @@ def _template_match(
 
 
 def _card_name_to_output(name: str) -> str:
-    """Convert AS -> Ah, KH -> Kh, TC -> Tc"""
-    if len(name) < 2:
-        return name
-    rank = name[0]
-    suit = SUIT_MAP.get(name[1].upper(), name[1].lower())
-    return f"{rank}{suit}"
+    """Convert template name to standard output: AR→Ah, KB→Ks, 10BL→10d, 2G→2c"""
+    for rank in RANKS:
+        if name.startswith(rank):
+            color_code = name[len(rank):]
+            suit_char = COLOR_TO_SUIT.get(color_code, "?")
+            return f"{rank}{suit_char}"
+    return name
 
 
 DEFAULT_MATCH_THRESHOLD = 0.75  # Allow detection when crop doesn't perfectly align
@@ -114,10 +119,12 @@ def detect_cards(
     templates = _load_templates()
     if not templates:
         return []
-    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if len(image.shape) == 3 else image
+    # Use BGR color for matching — suit background colors are the key discriminator
+    if len(image.shape) == 2:
+        image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
     all_matches = []
     for name, template in templates.items():
-        for x, y, conf in _template_match(gray, template, threshold):
+        for x, y, conf in _template_match(image, template, threshold):
             all_matches.append((y, x, conf, name))
     all_matches.sort(key=lambda m: (m[0], m[1]))
     result = []
@@ -135,7 +142,7 @@ def detect_cards(
             break
     # Debug: draw rectangles around detected card slots, save to debug/detections/
     if debug_output_path is not None:
-        overlay = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR) if len(gray.shape) == 2 else image.copy()
+        overlay = image.copy()
         for mx, my, name, (th, tw) in kept_matches:
             cv2.rectangle(overlay, (mx, my), (mx + tw, my + th), (0, 255, 0), 2)
             cv2.putText(overlay, name, (mx, my - 3), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)

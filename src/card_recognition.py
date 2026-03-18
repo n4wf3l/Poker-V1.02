@@ -1,6 +1,13 @@
 """
 Card recognition engine using template matching.
 Detects card rank and suit with scaling normalization for different resolutions.
+
+Template naming convention (Unibet Spin & Rush):
+  R  = Red    (Hearts ♥)
+  B  = Black  (Spades ♠)
+  BL = Blue   (Diamonds ♦)
+  G  = Green  (Clubs ♣)
+  Files: AR.png, 2G.png, 10BL.png, KB.png, etc.
 """
 
 from __future__ import annotations
@@ -15,9 +22,15 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-# Standard playing card ranks and suits
+# Standard playing card ranks
 RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
-SUITS = ["hearts", "diamonds", "clubs", "spades"]
+
+# Color-based suit mapping (Unibet client)
+# Template file suffix → suit name
+COLOR_TO_SUIT = {"R": "hearts", "B": "spades", "BL": "diamonds", "G": "clubs"}
+SUIT_TO_COLOR = {v: k for k, v in COLOR_TO_SUIT.items()}
+COLORS = list(COLOR_TO_SUIT.keys())  # ["R", "B", "BL", "G"]
+
 SUIT_SYMBOLS = {"hearts": "♥", "diamonds": "♦", "clubs": "♣", "spades": "♠"}
 
 
@@ -97,17 +110,18 @@ class CardRecognizer:
     ):
         self.confidence_threshold = confidence_threshold
         self.nms_distance = nms_distance
-        self.scale_factors = scale_factors or [0.8, 0.9, 1.0, 1.1, 1.2]
+        # Wide range: 1.0x = 9-tabling (small screen), up to 4.0x for large screens
+        self.scale_factors = scale_factors or [1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0]
         self.match_method = match_method
         self._templates: dict[str, np.ndarray] = {}
         self._load_templates(templates_dir)
 
     def _get_templates_dir(self) -> Path:
         """Get default templates directory path."""
-        return Path(__file__).resolve().parent.parent / "assets" / "card_templates"
+        return Path(__file__).resolve().parent.parent / "assets" / "cards"
 
     def _load_templates(self, templates_dir: Optional[Path]) -> None:
-        """Load card templates from directory."""
+        """Load card templates from directory (COLOR, not grayscale)."""
         if templates_dir is None:
             templates_dir = self._get_templates_dir()
 
@@ -115,24 +129,23 @@ class CardRecognizer:
         if not templates_dir.exists():
             logger.warning(
                 "Card templates directory not found: %s. "
-                "Create it and add card images (e.g., Ah.png, 2d.png).",
+                "Add card images (e.g., AR.png, 2G.png, 10BL.png).",
                 templates_dir,
             )
             self._templates = {}
             return
 
         for rank in RANKS:
-            for suit in SUITS:
-                # Naming: Ah.png (Ace hearts), 2d.png (2 diamonds), etc.
-                suit_short = suit[0]  # h, d, c, s
-                name = f"{rank}{suit_short}"
+            for color in COLORS:
+                # Naming: AR.png (Ace Red/Hearts), 2G.png (2 Green/Clubs), 10BL.png, etc.
+                name = f"{rank}{color}"
                 for ext in (".png", ".jpg", ".jpeg"):
                     path = templates_dir / f"{name}{ext}"
                     if path.exists():
                         img = cv2.imread(str(path))
                         if img is not None:
-                            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-                            self._templates[name] = gray
+                            # Keep BGR (color) — suit colors are the main discriminator
+                            self._templates[name] = img
                         break
 
         logger.info("Loaded %d card templates", len(self._templates))
@@ -200,7 +213,9 @@ class CardRecognizer:
             logger.warning("No templates loaded. Card recognition disabled.")
             return []
 
-        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        # Use BGR (color) for matching — suit background colors are the key discriminator
+        if len(image.shape) == 2:
+            image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
 
         if card_regions is None:
             card_regions = [(0, 0, image.shape[1], image.shape[0])]
@@ -209,10 +224,10 @@ class CardRecognizer:
 
         for region in card_regions:
             x, y, rw, rh = region
-            roi = gray[y : y + rh, x : x + rw] if (rw > 0 and rh > 0) else gray
+            roi = image[y : y + rh, x : x + rw] if (rw > 0 and rh > 0) else image
 
             for template_name, template in self._templates.items():
-                rank, suit_char = self._parse_template_name(template_name)
+                rank, color_code = self._parse_template_name(template_name)
                 if rank is None:
                     continue
 
@@ -227,7 +242,7 @@ class CardRecognizer:
                         best_bbox = (x + bx, y + by, bw, bh)
 
                 if best_bbox is not None and best_conf >= self.confidence_threshold:
-                    suit = self._suit_from_char(suit_char)
+                    suit = COLOR_TO_SUIT.get(color_code, "unknown")
                     card = Card(
                         rank=rank,
                         suit=suit,
@@ -249,22 +264,16 @@ class CardRecognizer:
         return result[:max_cards]
 
     def _parse_template_name(self, name: str) -> tuple[Optional[str], Optional[str]]:
-        """Parse template filename to rank and suit character."""
-        suit_chars = {"h", "d", "c", "s"}
-        if len(name) >= 2:
-            # Handle 10 (e.g., 10h, 10d)
-            if name.startswith("10") and len(name) >= 3:
-                suit_char = name[2] if name[2] in suit_chars else None
-                return "10", suit_char
-            if name[1] in suit_chars:
-                return name[0], name[1]
-        return None, None
+        """Parse template filename to (rank, color_code).
 
-    def _suit_from_char(self, c: str) -> str:
-        """Convert suit character to full name."""
-        return {"h": "hearts", "d": "diamonds", "c": "clubs", "s": "spades"}.get(
-            c, "unknown"
-        )
+        Examples: 'AR' → ('A','R'), '10BL' → ('10','BL'), 'KG' → ('K','G')
+        """
+        for rank in RANKS:
+            if name.startswith(rank):
+                color_code = name[len(rank):]
+                if color_code in COLOR_TO_SUIT:
+                    return rank, color_code
+        return None, None
 
     def set_templates_dir(self, path: Path) -> None:
         """Reload templates from new directory."""

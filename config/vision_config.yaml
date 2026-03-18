@@ -11,8 +11,8 @@ vision:
   frame_skip: 0
 
 screen_capture:
-  # Monitor index (0 = all monitors combined)
-  monitor_index: 0
+  # Monitor index (0 = all monitors combined, 1 = primary, 2 = secondary)
+  monitor_index: 1
   
   # DPI awareness (Windows)
   dpi_aware: true
@@ -40,19 +40,19 @@ table_detection:
 card_recognition:
   # Template matching method: TM_CCOEFF_NORMED, TM_SQDIFF_NORMED, TM_CCORR_NORMED
   match_method: TM_CCOEFF_NORMED
-  
+
   # Minimum confidence threshold (0-1)
   confidence_threshold: 0.75
-  
+
   # Non-maximum suppression distance (pixels)
   nms_distance: 30
-  
-  # Multi-scale matching (handles different resolutions)
-  scale_factors: [0.8, 0.9, 1.0, 1.1, 1.2]
-  
-  # Card dimensions for normalization (pixels)
-  card_width: 80
-  card_height: 112
+
+  # Multi-scale matching: 1.0x = small screen, up to 4.0x for high-res screens
+  scale_factors: [1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0]
+
+  # Template source: assets/cards/ with color naming (R/B/BL/G)
+  # COLOR matching (BGR) — suit background colors are the key discriminator
+  use_color_matching: true
 
 ocr:
   # OCR engine: easyocr, tesseract

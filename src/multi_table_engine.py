@@ -12,10 +12,12 @@ from dataclasses import dataclass, field
 from queue import Empty, Queue
 from typing import Callable, Optional
 
+import cv2
 import numpy as np
 
 from .card_recognition import CardRecognizer
 from .config import load_config, get_nested
+from .hero_card_detector import HeroCardDetector
 from .ocr_engine import OCREngine
 from .screen_capture import CaptureRegion, ScreenCapture
 from .table_detection import TableDetector, TableRegion
@@ -53,7 +55,7 @@ class MultiTableVisionEngine:
 
         # Initialize components
         self._screen = ScreenCapture(
-            monitor_index=get_nested(self.config, "screen_capture.monitor_index", 0),
+            monitor_index=get_nested(self.config, "screen_capture.monitor_index", 1),
             dpi_aware=get_nested(self.config, "screen_capture.dpi_aware", True),
         )
         self._table_detector = TableDetector(
@@ -76,6 +78,12 @@ class MultiTableVisionEngine:
             gpu=get_nested(self.config, "ocr.gpu", True),
             confidence_threshold=get_nested(
                 self.config, "ocr.confidence_threshold", 0.6
+            ),
+        )
+
+        self._hero_detector = HeroCardDetector(
+            confidence_threshold=get_nested(
+                self.config, "card_recognition.confidence_threshold", 0.72
             ),
         )
 
@@ -138,17 +146,7 @@ class MultiTableVisionEngine:
 
         # Detect or use cached table regions
         if not self._table_regions:
-            tables = self._table_detector.detect_tables(full_frame)
-            if not tables:
-                # Fallback: use full screen as single table
-                h, w = full_frame.shape[:2]
-                tables = [
-                    TableRegion(
-                        region=CaptureRegion(0, 0, w, h),
-                        confidence=0.5,
-                        table_id=0,
-                    )
-                ]
+            tables = self._build_table_grid(full_frame)
             for t in tables[: self._max_tables]:
                 self._table_regions[t.table_id] = t
                 if t.table_id not in self._table_processors:
@@ -156,6 +154,7 @@ class MultiTableVisionEngine:
                         table_region=t,
                         card_recognizer=self._card_recognizer,
                         ocr_engine=self._ocr_engine,
+                        hero_detector=self._hero_detector,
                         use_stability_filter=True,
                         stability_frames=get_nested(
                             self.config, "false_positive_filter.stability_frames", 2
@@ -209,6 +208,68 @@ class MultiTableVisionEngine:
             return 0.0
         return sum(self._frame_times) / len(self._frame_times)
 
+    def _find_content_bounds(self, frame: np.ndarray) -> tuple[int, int, int, int]:
+        """Find the bounding box of non-black content (skip player UI/black bars).
+
+        Returns (x, y, w, h) of the poker content area.
+        """
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        # Threshold: anything brighter than 25 is "content"
+        _, mask = cv2.threshold(gray, 25, 255, cv2.THRESH_BINARY)
+
+        # Find bounding box of all non-black pixels
+        coords = cv2.findNonZero(mask)
+        if coords is None:
+            h, w = frame.shape[:2]
+            return 0, 0, w, h
+
+        x, y, w, h = cv2.boundingRect(coords)
+        return x, y, w, h
+
+    def _build_table_grid(self, frame: np.ndarray) -> list[TableRegion]:
+        """Split frame into a grid of tables (3x3 for 9 tables, etc).
+
+        Automatically detects the poker content area (skips black bars
+        from video players, window borders, etc.) then splits into grid.
+        """
+        # Find actual poker content (skip black borders)
+        cx, cy, cw, ch = self._find_content_bounds(frame)
+        logger.info("Content bounds: (%d,%d) %dx%d", cx, cy, cw, ch)
+
+        n = self._max_tables
+
+        # Determine grid dimensions
+        if n <= 1:
+            cols, rows = 1, 1
+        elif n <= 2:
+            cols, rows = 2, 1
+        elif n <= 4:
+            cols, rows = 2, 2
+        elif n <= 6:
+            cols, rows = 3, 2
+        else:
+            cols, rows = 3, 3
+
+        table_w = cw // cols
+        table_h = ch // rows
+        tables = []
+
+        for r in range(rows):
+            for c in range(cols):
+                tid = r * cols + c + 1
+                if tid > n:
+                    break
+                region = CaptureRegion(
+                    x=cx + c * table_w,
+                    y=cy + r * table_h,
+                    width=table_w,
+                    height=table_h,
+                )
+                tables.append(TableRegion(region=region, confidence=1.0, table_id=tid))
+
+        logger.info("Grid split: %d tables (%dx%d), each %dx%d", len(tables), cols, rows, table_w, table_h)
+        return tables
+
     def set_table_regions(self, regions: list[TableRegion]) -> None:
         """Manually set table regions (skip auto-detection)."""
         self._table_regions.clear()
@@ -219,6 +280,7 @@ class MultiTableVisionEngine:
                 table_region=r,
                 card_recognizer=self._card_recognizer,
                 ocr_engine=self._ocr_engine,
+                hero_detector=self._hero_detector,
             )
 
     def reset_table_detection(self) -> None:

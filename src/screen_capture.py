@@ -48,7 +48,7 @@ class ScreenCapture:
         self.monitor_index = monitor_index
         self.region = region
         self.dpi_aware = dpi_aware
-        self._sct = mss.mss()
+        self._sct = None  # Lazy init — mss is not thread-safe on Windows
         self._setup_dpi()
 
     def _setup_dpi(self) -> None:
@@ -69,13 +69,19 @@ class ScreenCapture:
         except Exception as e:
             logger.warning("Could not set DPI awareness: %s", e)
 
+    def _get_sct(self) -> mss.mss:
+        """Get or create mss instance (lazy, created in calling thread)."""
+        if self._sct is None:
+            self._sct = mss.mss()
+        return self._sct
+
     def get_monitors(self) -> list[dict]:
         """Return list of available monitors."""
-        return self._sct.monitors
+        return self._get_sct().monitors
 
     def get_screen_bounds(self) -> tuple[int, int, int, int]:
         """Get bounds of the selected monitor (x, y, width, height)."""
-        monitors = self._sct.monitors
+        monitors = self._get_sct().monitors
         if self.monitor_index >= len(monitors):
             self.monitor_index = 0
         mon = monitors[self.monitor_index]
@@ -105,7 +111,7 @@ class ScreenCapture:
             x, y, w, h = self.get_screen_bounds()
             capture_region = {"left": x, "top": y, "width": w, "height": h}
 
-        screenshot = self._sct.grab(capture_region)
+        screenshot = self._get_sct().grab(capture_region)
 
         if output_format == "numpy":
             # Convert to BGR numpy array for OpenCV
@@ -144,4 +150,5 @@ class ScreenCapture:
         return self
 
     def __exit__(self, *args) -> None:
-        self._sct.close()
+        if self._sct is not None:
+            self._sct.close()

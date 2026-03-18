@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
+from typing import Optional
 
 import numpy as np
 
 from .card_recognition import Card, CardRecognizer
 from .false_positive_filter import CardStabilityFilter, TemporalSmoother
+from .hero_card_detector import HeroCardDetector
 from .ocr_engine import GameElements, OCREngine
 from .table_detection import TableRegion
 
@@ -23,6 +25,7 @@ class TableState:
 
     table_id: int
     cards: list[Card] = field(default_factory=list)
+    hero_cards: list[dict] = field(default_factory=list)
     game_elements: GameElements = field(default_factory=GameElements)
     frame_count: int = 0
     last_update_ts: float = 0.0
@@ -39,12 +42,14 @@ class TableProcessor:
         table_region: TableRegion,
         card_recognizer: CardRecognizer,
         ocr_engine: OCREngine,
+        hero_detector: Optional["HeroCardDetector"] = None,
         use_stability_filter: bool = True,
         stability_frames: int = 2,
     ):
         self.table_region = table_region
         self.card_recognizer = card_recognizer
         self.ocr_engine = ocr_engine
+        self.hero_detector = hero_detector
         self.use_stability_filter = use_stability_filter
         self.stability_frames = stability_frames
         self.state = TableState(table_id=table_region.table_id)
@@ -68,11 +73,17 @@ class TableProcessor:
         self.state.frame_count += 1
         self.state.last_update_ts = time.time()
 
-        # Card recognition
-        cards = self.card_recognizer.recognize_cards(image, max_cards=7)
+        # Board card recognition (upper 62% of table)
+        h, w = image.shape[:2]
+        board_zone = image[: int(h * 0.62), :]
+        cards = self.card_recognizer.recognize_cards(board_zone, max_cards=5)
         if self.use_stability_filter:
             cards = self._card_filter.filter_cards(cards)
         self.state.cards = cards
+
+        # Hero card detection (bottom zone, half-template matching)
+        if self.hero_detector is not None:
+            self.state.hero_cards = self.hero_detector.detect_hero_cards(image)
 
         # OCR for game elements
         # Use center region for pot (typical layout)
